@@ -1,15 +1,15 @@
 {
-  "surum": "2026-11-10",
+  "surum": "2026-11-28",
   "aciklama": "FOZ Defter vergi takvimi güncellemeleri. Nasıl düzenleneceği VERGI-TAKVIMI.md dosyasında.",
   "tarih_degisiklikleri": [],
   "ek_tarihler": [],
   "duyurular": [
     {
-      "id": "v02-yenilikler",
-      "baslik": "FOZ Defter v0.2 yayında",
-      "mesaj": "Yeni: Vergi / SGK ödemeleri, tekrarlayan işlemler, Excel/CSV içe aktarma, belge türü ve yedek hatırlatması.",
-      "baslangic": "2026-11-10",
-      "bitis": "2026-11-24"
+      "id": "v101-geri-bildirim",
+      "baslik": "Sürüm 1.0.1 ve geri bildirim",
+      "mesaj": "Teşekkürler! Test sürecindeyiz. Ana sayfadaki \"Görüşün bizim için önemli\" kartından Play Store'da özel geri bildirim yazabilir veya e-posta gönderebilirsin. Her görüş uygulamayı geliştiriyor.",
+      "baslangic": "2026-11-28",
+      "bitis": "2026-12-15"
     }
   ]
 }

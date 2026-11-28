@@ -126,7 +126,7 @@ svg.chart{width:100%;height:auto;display:block}
 <body>
 <header class="top">
   <img src="icon.svg" alt="FOZ Defter">
-  <div class="t"><div class="brand">FOZ Analytics</div><h1>FOZ Defter</h1><div class="sub">Ön Muhasebe · Test sürümü v0.2</div></div>
+  <div class="t"><div class="brand">FOZ Analytics</div><h1>FOZ Defter</h1><div class="sub">Ön Muhasebe · Sürüm 1.0.1 (test)</div></div>
   <button class="iconbtn" data-act="openBell" title="Vadeler ve bildirimler">🔔<span class="badge" id="bellBadge" hidden>0</span></button>
   <button class="iconbtn" data-act="toggleTheme" title="Tema">🌓</button>
 </header>
@@ -153,7 +153,33 @@ svg.chart{width:100%;height:auto;display:block}
    Tüm veriler cihazda (IndexedDB). Sunucu yok.
    ========================================================= */
 
-const VERSION = '0.2.0';
+const VERSION = '1.0.1';
+const PLAY_URL = 'https://play.google.com/store/apps/details?id=com.fozanalytics.defter';
+const FEEDBACK_MAIL = 'info@ozdemirogludanismanlik.com';
+const CHANGELOG = [
+  { v: '1.0.1', date: '2026-11-28', items: [
+    '💬 Geri bildirim: Ana sayfadan ve Ayarlar\'dan Play Store\'da özel geri bildirim yazabilir veya e-posta gönderebilirsiniz.',
+    '🆕 Yenilikler ekranı: Her güncellemede nelerin değiştiğini buradan görebilirsiniz.',
+    '📱 Uygulama artık üstte adres çubuğu olmadan, tam ekran açılıyor.',
+    '🛠️ Sesli kayıt önizlemesinde gizli kalması gereken alanların görünmesi düzeltildi.',
+  ] },
+  { v: '1.0.0', date: '2026-11-10', items: [
+    'İlk test sürümü: gelir-gider ve KDV, cari hesap ve vade takibi, e-SMM, vergi / SGK ödemeleri, e-Fatura QR okuma, sesli kayıt, tekrarlayan işlemler, Excel/CSV içe aktarma, raporlar ve muhasebeci paketi.',
+  ] },
+];
+function feedbackMailto() {
+  const app = matchMedia('(display-mode: standalone)').matches ? (/Android/i.test(navigator.userAgent) ? 'Play uygulaması' : 'Yüklü uygulama') : 'Web';
+  const ua = (navigator.userAgent.match(/Android [\d.]+|iPhone OS [\d_]+|Windows NT [\d.]+|Mac OS X [\d_]+/) || ['-'])[0];
+  const body = 'Merhaba,\n\n[Görüşünüzü, önerinizi veya karşılaştığınız sorunu buraya yazın]\n\n\n---\nSürüm: ' + VERSION + '\nPlatform: ' + app + ' · ' + ua + '\nTarih: ' + fd(today());
+  return 'mailto:' + FEEDBACK_MAIL + '?subject=' + encodeURIComponent('FOZ Defter geri bildirim · sürüm ' + VERSION) + '&body=' + encodeURIComponent(body);
+}
+function feedbackButtons() {
+  return `<div class="btns"><a class="btn primary" href="${PLAY_URL}" target="_blank" rel="noopener" style="text-decoration:none">⭐ Play Store'da yaz</a><a class="btn" href="${feedbackMailto()}" style="text-decoration:none">✉️ E-posta gönder</a></div>
+    <div class="small muted" style="margin-top:8px">Play Store'da FOZ Defter sayfasının altındaki <b>"Geliştiriciye özel geri bildirim"</b> bölümüne yazabilirsiniz. O bölüm görünmüyorsa e-posta gönderin.</div>`;
+}
+function changelogHTML() {
+  return CHANGELOG.map((c) => `<div class="hdr">Sürüm ${esc(c.v)} · ${fd(c.date)}</div>${c.items.map((i) => `<div class="row"><div class="m" style="white-space:normal">${esc(i)}</div></div>`).join('')}`).join('');
+}
 const AYLAR = ['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'];
 const STATUS_LABEL = { bekliyor: 'Bekliyor', kismi: 'Kısmi Ödendi', odendi: 'Ödendi', gecikti: 'Gecikti' };
 const PARTY_TYPES = { musteri: 'Müşteri', tedarikci: 'Tedarikçi', kisi: 'Kişi' };
@@ -1277,6 +1303,7 @@ function viewHome() {
   <div class="card"><h2>Yaklaşan ve geciken <small>30 gün</small></h2>${ag.length ? ag.slice(0, 8).map(agendaRow).join('') : '<div class="empty">Yaklaşan vade yok</div>'}
     ${ag.length > 8 ? `<button class="btn block" data-act="openBell">Tümünü gör (${ag.length})</button>` : ''}</div>
   ${ins.length ? `<div class="card"><h2>💡 Akıllı içgörüler</h2>${ins.map(([i, t]) => `<div class="row"><div class="ic">${i}</div><div class="m" style="white-space:normal">${esc(t)}</div></div>`).join('')}</div>` : ''}
+  <div class="card"><h2>💬 Görüşün bizim için önemli</h2><p class="small muted" style="margin:0 0 10px">FOZ Defter test sürecinde. Beğendiğin, eksik bulduğun ya da hata gördüğün her şeyi bize yaz.</p>${feedbackButtons()}</div>
   <div class="card"><h2>Son işlemler <button class="btn sm" data-act="tab" data-tab="tx">Tümü</button></h2>${recent.length ? recent.map(txRow).join('') : '<div class="empty">Henüz işlem yok. + ile ekleyin.</div>'}</div>`;
 }
 function viewTx() {
@@ -1432,7 +1459,7 @@ function viewSettings() {
     <div class="btns" style="margin-bottom:8px"><button class="btn" data-act="toggleTheme">Açık / koyu tema</button>${deferredInstall ? '<button class="btn primary" data-act="install">📲 Uygulamayı yükle</button>' : ''}</div>
     ${matchMedia('(display-mode: standalone)').matches ? '' : '<div class="small muted">Telefonda: Chrome menüsü → "Ana ekrana ekle". iPhone\'da: Safari → Paylaş → "Ana Ekrana Ekle".</div>'}</div>
   <div class="card" style="text-align:center"><img src="icon.svg" width="72" height="72" style="border-radius:16px" alt=""><h2 style="justify-content:center;margin-top:8px">FOZ Defter - Ön Muhasebe</h2>
-    <div class="small muted">Sürüm ${VERSION} (test)<br>Created by <b>Fatih Özdemiroğlu</b><br><span class="ok">FOZ Analytics</span> · Smart apps for smarter finances<br>Uygulamalarım ve çözümlerim: <a href="mailto:info@ozdemirogludanismanlik.com">info@ozdemirogludanismanlik.com</a><br><a href="gizlilik.html" target="_blank" rel="noopener">Gizlilik politikası</a></div>
+    <div class="small muted">Sürüm ${VERSION} (test)<br>Created by <b>Fatih Özdemiroğlu</b><br><span class="ok">FOZ Analytics</span> · Smart apps for smarter finances<br>Uygulamalarım ve çözümlerim: <a href="mailto:info@ozdemirogludanismanlik.com">info@ozdemirogludanismanlik.com</a><br><a href="gizlilik.html" target="_blank" rel="noopener">Gizlilik politikası</a></div><div class="btns" style="justify-content:center;margin:10px 0"><button class="btn" data-act="feedback">💬 Geri bildirim gönder</button><button class="btn" data-act="whatsNew">🆕 Yenilikler</button></div>
     <div class="note" style="text-align:left">FOZ Defter kayıt ve takip uygulamasıdır; e-Fatura veya e-SMM düzenlemez, yasal defter yerine geçmez. Vergi hesaplamaları bilgi amaçlıdır; kesin işlemler için mali müşavirinize danışın.</div></div>`;
 }
 function accForm(id) {
@@ -1820,6 +1847,8 @@ const ACT = {
   newDebt: (d) => debtForm(d.party ? { partyId: d.party, dir: (party(d.party) || {}).type === 'musteri' ? 'alacak' : 'borc' } : {}),
   editDebt: (d) => { const x = debt(d.id); if (x && x.tax) taxForm({}, d.id); else debtForm({}, d.id); },
   newTax: () => taxForm(),
+  feedback: () => openSheet('Geri bildirim', `<p class="small" style="margin-top:0">Görüşün, önerin ya da karşılaştığın bir sorun mu var? İki yoldan birini seç:</p>${feedbackButtons()}`),
+  whatsNew: () => openSheet('Yenilikler', changelogHTML()),
   taxFromCal: (d) => taxForm({ kind: d.tk === 'gelir2' ? 'gelir' : d.tk, donem: d.donem || addMonths(ymOf(today()), -1), due: d.due }),
   recForm: (d) => recForm(d.id),
   importData: () => importData(),
@@ -1900,6 +1929,7 @@ function handleUrlAction(urlStr) {
   try { const st = await DB.get('kv', 'state'); if (st) S = mergeDefaults(st); } catch (e) { }
   if (!DB.ok) setTimeout(() => toast('⚠️ Tarayıcı depolaması kullanılamıyor; veriler sayfa kapanınca kaybolur. Yedek alın.'), 800);
   applyTheme(); render();
+  if (S.seenVersion !== VERSION) { const existing = S.tx.length || S.debts.length; S.seenVersion = VERSION; save(); if (existing) setTimeout(() => ACT.whatsNew(), 600); }
   try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) { }
   runRecurring();
   if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
