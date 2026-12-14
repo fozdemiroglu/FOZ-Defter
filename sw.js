@@ -1,7 +1,7 @@
 /* FOZ Defter service worker: çevrimdışı önbellek + bildirim tıklamaları
    Sayfa (HTML) ve takvim (JSON) önce internetten alınır; böylece yeni sürüm ve
    vergi takvimi güncellemeleri hemen gelir. İnternet yoksa önbellekten açılır. */
-const CACHE = 'foz-defter-v1.0.1';
+const CACHE = 'foz-defter-v1.0.2';
 const FILES = ['./', './index.html', './jsqr.js', './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png', './apple-touch-icon.png', './vergi-takvimi.json', './gizlilik.html', './icon-maskable-192.png', './icon-maskable-512.png'];
 
 self.addEventListener('install', (e) => {

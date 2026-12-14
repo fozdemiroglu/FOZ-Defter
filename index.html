@@ -14,6 +14,9 @@
 <style>
 :root{--bg:#0b0f19;--card:#141a28;--card2:#1b2335;--line:#26304a;--text:#e8ecf4;--muted:#8d98b0;--acc:#5fd3a0;--acc-ink:#062b1b;--blue:#5aa8f0;--red:#f06a6a;--yellow:#f2c14e;--r:14px;--shadow:0 8px 30px rgba(0,0,0,.35)}
 [data-theme=light]{--bg:#f3f5f9;--card:#ffffff;--card2:#eef1f6;--line:#dde3ec;--text:#141a28;--muted:#5d6880;--acc:#1f9d68;--acc-ink:#ffffff;--blue:#2a7bd3;--red:#d64545;--yellow:#a87900;--shadow:0 8px 30px rgba(20,30,60,.12)}
+[data-palette=turkuaz]{--bg:#05191c;--card:#0b282c;--card2:#103338;--line:#1c4a50;--text:#e4f6f4;--muted:#86b0b2;--acc:#2dd4bf;--acc-ink:#032622;--blue:#38bdf8;--shadow:0 8px 30px rgba(0,0,0,.4)}
+[data-palette=turkuaz][data-theme=light]{--bg:#ecf9f7;--card:#ffffff;--card2:#ddf3ef;--line:#c3e5df;--text:#0d2a2c;--muted:#4c7275;--acc:#0d9488;--acc-ink:#ffffff;--blue:#0e7490;--red:#d64545;--yellow:#a87900;--shadow:0 8px 30px rgba(10,60,60,.12)}
+.guide .row{cursor:pointer}.guide .done .m{text-decoration:line-through;color:var(--muted)}.gbar{height:6px;border-radius:6px;background:var(--card2);overflow:hidden;margin:8px 0 6px}.gbar i{display:block;height:100%;background:var(--acc)}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html,body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:15px;-webkit-tap-highlight-color:transparent}
@@ -126,7 +129,7 @@ svg.chart{width:100%;height:auto;display:block}
 <body>
 <header class="top">
   <img src="icon.svg" alt="FOZ Defter">
-  <div class="t"><div class="brand">FOZ Analytics</div><h1>FOZ Defter</h1><div class="sub">Ön Muhasebe · Sürüm 1.0.1 (test)</div></div>
+  <div class="t"><div class="brand">FOZ Analytics</div><h1>FOZ Defter</h1><div class="sub" id="hdrSub">Ön Muhasebe · Sürüm 1.0.2</div></div>
   <button class="iconbtn" data-act="openBell" title="Vadeler ve bildirimler">🔔<span class="badge" id="bellBadge" hidden>0</span></button>
   <button class="iconbtn" data-act="toggleTheme" title="Tema">🌓</button>
 </header>
@@ -153,10 +156,16 @@ svg.chart{width:100%;height:auto;display:block}
    Tüm veriler cihazda (IndexedDB). Sunucu yok.
    ========================================================= */
 
-const VERSION = '1.0.1';
+const VERSION = '1.0.2';
 const PLAY_URL = 'https://play.google.com/store/apps/details?id=com.fozanalytics.defter';
 const FEEDBACK_MAIL = 'info@ozdemirogludanismanlik.com';
 const CHANGELOG = [
+  { v: '1.0.2', date: '2026-12-15', items: [
+    '🎨 Turkuaz tema: Ayarlar → Görünüm ve kurulum bölümünden açabilirsiniz. Üstteki 🌓 düğmesiyle açık ve koyu hâli arasında geçiş yapılır.',
+    '🚀 Başlangıç rehberi: Ana sayfada QR okutma, sesli kayıt, vadeli alacak, bildirimler, raporlar ve Excel gibi özellikleri adım adım tanıtan kontrol listesi. Test kullanıcılarının QR ve sesli kaydı daha az keşfettiği görüldüğü için eklendi.',
+    '🎙️ Sesli kayıt ve QR ekranlarına örnek cümle ve kullanım ipuçları eklendi.',
+    '🏷️ Sürüm bilgisi sadeleştirildi.',
+  ] },
   { v: '1.0.1', date: '2026-11-28', items: [
     '💬 Geri bildirim: Ana sayfadan ve Ayarlar\'dan Play Store\'da özel geri bildirim yazabilir veya e-posta gönderebilirsiniz.',
     '🆕 Yenilikler ekranı: Her güncellemede nelerin değiştiğini buradan görebilirsiniz.',
@@ -478,7 +487,7 @@ function openSheet(title, html, mount) {
   $('#sheetTitle').textContent = title; $('#sheetBody').innerHTML = html; $('#sheet').classList.remove('hidden');
   $('#sheet .sheet-card').scrollTop = 0; if (mount) mount($('#sheetBody'));
 }
-function closeSheet() { stopCamera(); stopVoice(); $('#sheet').classList.add('hidden'); $('#sheetBody').innerHTML = ''; }
+function closeSheet() { stopCamera(); stopVoice(); $('#sheet').classList.add('hidden'); $('#sheetBody').innerHTML = ''; if (guideDirty) { guideDirty = false; render(); } }
 function askConfirm(msg, okText = 'Evet') {
   return new Promise((res) => {
     const prev = { t: $('#sheetTitle').textContent, h: $('#sheetBody').innerHTML, open: !$('#sheet').classList.contains('hidden') };
@@ -638,6 +647,7 @@ function openScanner() {
     <video id="cam" playsinline muted autoplay></video>
     <p class="small muted" id="camMsg">Kamerayı faturadaki QR koda tutun.</p>
     <div class="btns"><button class="btn" data-act="qrFromImage">🖼️ Görselden oku</button><button class="btn" data-act="scanReceipt">📷 Fiş fotoğrafı çek</button></div>
+    <div class="note">İpucu: QR kodu çerçevenin ortasında, 15–20 cm uzaklıkta ve iyi ışıkta tutun. E-postayla gelen PDF faturanın ekran görüntüsünü <b>Görselden oku</b> ile okutabilirsiniz.</div>
     <div class="note">QR kod; tutar, KDV, tarih, belge no ve satıcı VKN bilgisini içerir. Ayarlar'da kendi VKN'nizi girerseniz kestiğiniz faturalar otomatik <b>gelir</b> olarak tanınır.</div>`, async (b) => {
     const v = $('#cam', b);
     try {
@@ -1153,9 +1163,10 @@ function openVoice() {
     ${SR ? '<button class="mic" id="micBtn" type="button">🎙️</button><p class="small muted" style="text-align:center" id="micMsg">Mikrofona basıp konuşun</p>' : '<div class="note w">Bu tarayıcı sesli komutu desteklemiyor (Chrome önerilir). Aynı komutu yazarak deneyebilirsiniz.</div>'}
     <label class="f">Komut<textarea id="vText" placeholder="Örn: Bugün markete 300 TL verdim, benzine 1.500 TL harcadım"></textarea></label>
     <button class="btn primary block" id="vParse">Çözümle</button>
-    <div class="note">Örnekler:<br>• "ABC firmasından 50.000 TL tahsilat aldım"<br>• "XYZ firmasına 300 bin TL borcum var, vadesi 30 Kasım"<br>• "Elektrik faturası 1.850 TL ödedim"<br>• "Mehmet'e 15.000 TL borç verdim, vadesi 15.12.2026"</div>
+    <div class="note">Örneğe dokunun, kutuya yazılsın; sonra "Çözümle"ye basın:<div class="btns" style="margin-top:6px">${['ABC firmasından 50.000 TL tahsilat aldım', 'XYZ firmasına 300 bin TL borcum var, vadesi 30 gün', 'Elektrik faturası 1.850 TL ödedim', 'Dün 1.500 TL yakıt aldım kredi kartıyla'].map((x) => `<button type="button" class="btn sm vEx">${esc(x)}</button>`).join('')}</div><div class="small muted" style="margin-top:6px">İpucu: Tutarı, kimden/kime olduğunu ve varsa vadeyi söyleyin. Sessiz bir ortamda, kısa cümlelerle daha iyi anlar.</div></div>
     <div id="vOut"></div>`, (b) => {
     const ta = $('#vText', b);
+    $$('.vEx', b).forEach((x) => (x.onclick = () => { ta.value = x.textContent; ta.focus(); }));
     if (SR) {
       const btn = $('#micBtn', b);
       btn.onclick = () => {
@@ -1271,6 +1282,34 @@ function agendaRow(it) {
   return `<div class="row ${act ? 'click' : ''}" ${act}><div class="ic">${ic}</div><div class="m"><div class="a">${esc(it.title)}</div><div class="b">${fd(it.due)} · ${dueText(it.due)}${sub ? ' · ' + sub : ''}</div></div>
     <div class="r">${it.amount ? `<div class="${it.kind === 'rec' && it.dir === 'alacak' ? 'pos' : 'neg'}" style="font-weight:700">${money(it.amount)}</div>` : ''}${late ? '<span class="pill gecikti">Geçti</span>' : ''}</div></div>`;
 }
+/* ---------- başlangıç rehberi ---------- */
+let guideDirty = false;
+const TRY_MAP = { scanQR: 'qr', qrFromImage: 'qr', scanReceipt: 'qr', voice: 'voice', exportXlsx: 'export', shareXlsx: 'export', exportZip: 'export', exportCsv: 'export' };
+function markTried(act, d) {
+  const k = act === 'tab' ? (d.tab === 'report' ? 'report' : null) : TRY_MAP[act];
+  if (!k) return; S.tried = S.tried || {}; if (!S.tried[k]) { S.tried[k] = today(); save(); guideDirty = true; }
+}
+function guideSteps() {
+  const tr = S.tried || {}, perm = 'Notification' in window ? Notification.permission : 'unsupported';
+  return [
+    { ok: S.parties.length > 0, act: 'newParty', t: '👥 Müşteri veya tedarikçi ekleyin', h: 'Cari kartı açın; borç-alacak ve ekstre bu karta bağlanır.' },
+    { ok: S.debts.length > 0, act: 'newDebt', t: '📅 Vadeli bir alacak veya borç girin', h: 'İşlem tarihi ve vade girin; ödenince "Ödendi" olarak işaretleyin.' },
+    { ok: perm === 'granted' || perm === 'unsupported', act: 'askNotif', t: '🔔 Vade bildirimlerini açın', h: 'Vadesi yaklaşan ödeme ve tahsilatlar için telefonunuza bildirim gelir.' },
+    { ok: !!tr.qr, act: 'scanQR', t: '⌗ e-Fatura / e-Arşiv QR kodu okutun', h: 'Faturanın köşesindeki karekodu okutun; tutar, KDV ve VKN otomatik dolar. Fiş fotoğrafı da çekebilirsiniz.' },
+    { ok: !!tr.voice, act: 'voice', t: '🎙️ Sesli kayıt deneyin', h: 'Örnek: "Dün 1500 lira yakıt aldım kredi kartıyla" ya da "Ahmet Yılmaz\'dan 10 bin lira alacak, vadesi 30 gün".' },
+    { ok: !!tr.report, act: 'tab', tab: 'report', t: '📊 Raporlara ve alacak yaşlandırmaya bakın', h: 'Gelir-gider, KDV özeti ve kaç gündür tahsil edilemeyen alacaklar.' },
+    { ok: !!tr.export, act: 'exportXlsx', t: '📤 Muhasebeci paketini Excel\'e aktarın', h: 'Ayın tüm kayıtları tek Excel dosyasında; muhasebecinize gönderebilirsiniz.' },
+  ];
+}
+function guideCard() {
+  if (S.guideHidden) return '';
+  const st = guideSteps(), done = st.filter((x) => x.ok).length;
+  if (done === st.length) return '';
+  return `<div class="card guide" style="border-color:var(--acc)"><h2>🚀 Başlangıç rehberi <small>${done}/${st.length}</small></h2>
+    <div class="gbar"><i style="width:${Math.round(done / st.length * 100)}%"></i></div>
+    ${st.map((x) => `<div class="row${x.ok ? ' done' : ''}" data-act="${x.act}"${x.tab ? ` data-tab="${x.tab}"` : ''}><div class="m" style="white-space:normal"><b>${x.ok ? '✅' : '⬜'}</b> ${esc(x.t)}${x.ok ? '' : `<div class="small muted" style="margin-top:2px">${esc(x.h)}</div>`}</div></div>`).join('')}
+    <div class="btns" style="margin-top:10px"><button class="btn sm" data-act="hideGuide">Rehberi gizle</button><button class="btn sm" data-act="feedback">💬 Görüş bildir</button></div></div>`;
+}
 function viewHome() {
   const bal = balances(); let cash = 0, card = 0;
   for (const a of S.accounts) { if (a.type === 'kart') card += Math.max(0, -bal[a.id]); else cash += bal[a.id]; }
@@ -1282,7 +1321,8 @@ function viewHome() {
   const recent = [...S.tx].sort((a, b) => b.date.localeCompare(a.date) || (b.created || 0) - (a.created || 0)).slice(0, 5);
   const perm = 'Notification' in window ? Notification.permission : 'unsupported';
   return `
-  ${!S.tx.length && !S.debts.length ? `<div class="card"><h2>Hoş geldiniz 👋</h2><p class="small muted" style="margin-top:0">FOZ Defter test sürümü. Denemek için örnek verileri yükleyebilir ya da doğrudan kayıt girmeye başlayabilirsiniz. Tüm veriler bu cihazda saklanır.</p><div class="btns"><button class="btn primary" data-act="loadSample">Örnek verilerle dene</button><button class="btn" data-act="tab" data-tab="settings">Firma bilgilerini gir</button></div></div>` : ''}
+  ${!S.tx.length && !S.debts.length ? `<div class="card"><h2>Hoş geldiniz 👋</h2><p class="small muted" style="margin-top:0">Denemek için örnek verileri yükleyebilir ya da doğrudan kayıt girmeye başlayabilirsiniz. Tüm veriler bu cihazda saklanır.</p><div class="btns"><button class="btn primary" data-act="loadSample">Örnek verilerle dene</button><button class="btn" data-act="tab" data-tab="settings">Firma bilgilerini gir</button></div></div>` : ''}
+  ${guideCard()}
   <div class="card"><div class="small muted">Kasa ve banka toplamı</div><div class="big">${money(cash)}</div>
     <div class="grid2" style="margin-top:10px">
       <div class="stat"><div class="l">Açık alacak</div><div class="v pos">${money(alacak)}</div>${lateA ? `<div class="small neg">${money(lateA)} gecikmiş</div>` : ''}</div>
@@ -1434,7 +1474,7 @@ function viewSettings() {
       <div class="btns" style="margin-bottom:10px">${[[7, '7 gün önce'], [3, '3 gün önce'], [1, '1 gün önce'], [0, 'Vade günü']].map(([d, l]) => `<label class="chk" style="margin:0 10px 0 0"><input type="checkbox" name="days" value="${d}" ${n.days.includes(d) ? 'checked' : ''}>${l}</label>`).join('')}</div>
       <label class="f">Bildirim saati<input type="time" name="hour" value="${esc(n.hour)}"></label>
       <button class="btn primary">Kaydet</button></form>
-    <div class="note w">Test sürümü bir web uygulaması olduğu için bildirimler uygulama (veya sekmesi) açıldığında kontrol edilir. Telefon kapalıyken de zamanında gelen bildirimler Android sürümünde olacak.</div></div>
+    <div class="note w">Vadeler uygulama her açıldığında kontrol edilir ve yaklaşan ödeme/tahsilatlar için bildirim gönderilir. Bildirimleri kaçırmamak için uygulamayı günde bir kez açmanız yeterli.</div></div>
   <div class="card"><h2>Vergi takvimi</h2><form id="taxF">
     <label class="chk"><input type="checkbox" name="enabled" ${tx.enabled ? 'checked' : ''}> Vergi tarihlerini ajandada göster</label>
     <label class="chk"><input type="checkbox" name="kdv" ${tx.kdv ? 'checked' : ''}> KDV beyannamesi (izleyen ayın 28'i)</label>
@@ -1456,10 +1496,10 @@ function viewSettings() {
     <div class="note">Yedeği Google Drive'ınıza veya istediğiniz klasöre kaydedin. Veriler yalnızca bu cihazda/tarayıcıda durur; tarayıcı verisini silerseniz yedek olmadan geri gelmez.</div>
     <div class="btns"><button class="btn" data-act="loadSample">Örnek veri yükle</button><button class="btn danger" data-act="resetAll">Tüm verileri sil</button></div></div>
   <div class="card"><h2>Görünüm ve kurulum</h2>
-    <div class="btns" style="margin-bottom:8px"><button class="btn" data-act="toggleTheme">Açık / koyu tema</button>${deferredInstall ? '<button class="btn primary" data-act="install">📲 Uygulamayı yükle</button>' : ''}</div>
+    <div class="btns" style="margin-bottom:8px"><button class="btn" data-act="toggleTheme">Açık / koyu tema</button><button class="btn${S.settings.palette === 'turkuaz' ? ' primary' : ''}" data-act="togglePalette">${S.settings.palette === 'turkuaz' ? '✓ Turkuaz tema' : '🎨 Turkuaz tema'}</button><button class="btn" data-act="showGuide">🚀 Başlangıç rehberi</button>${deferredInstall ? '<button class="btn primary" data-act="install">📲 Uygulamayı yükle</button>' : ''}</div>
     ${matchMedia('(display-mode: standalone)').matches ? '' : '<div class="small muted">Telefonda: Chrome menüsü → "Ana ekrana ekle". iPhone\'da: Safari → Paylaş → "Ana Ekrana Ekle".</div>'}</div>
   <div class="card" style="text-align:center"><img src="icon.svg" width="72" height="72" style="border-radius:16px" alt=""><h2 style="justify-content:center;margin-top:8px">FOZ Defter - Ön Muhasebe</h2>
-    <div class="small muted">Sürüm ${VERSION} (test)<br>Created by <b>Fatih Özdemiroğlu</b><br><span class="ok">FOZ Analytics</span> · Smart apps for smarter finances<br>Uygulamalarım ve çözümlerim: <a href="mailto:info@ozdemirogludanismanlik.com">info@ozdemirogludanismanlik.com</a><br><a href="gizlilik.html" target="_blank" rel="noopener">Gizlilik politikası</a></div><div class="btns" style="justify-content:center;margin:10px 0"><button class="btn" data-act="feedback">💬 Geri bildirim gönder</button><button class="btn" data-act="whatsNew">🆕 Yenilikler</button></div>
+    <div class="small muted">Sürüm ${VERSION}<br>Created by <b>Fatih Özdemiroğlu</b><br><span class="ok">FOZ Analytics</span> · Smart apps for smarter finances<br>Uygulamalarım ve çözümlerim: <a href="mailto:info@ozdemirogludanismanlik.com">info@ozdemirogludanismanlik.com</a><br><a href="gizlilik.html" target="_blank" rel="noopener">Gizlilik politikası</a></div><div class="btns" style="justify-content:center;margin:10px 0"><button class="btn" data-act="feedback">💬 Geri bildirim gönder</button><button class="btn" data-act="whatsNew">🆕 Yenilikler</button></div>
     <div class="note" style="text-align:left">FOZ Defter kayıt ve takip uygulamasıdır; e-Fatura veya e-SMM düzenlemez, yasal defter yerine geçmez. Vergi hesaplamaları bilgi amaçlıdır; kesin işlemler için mali müşavirinize danışın.</div></div>`;
 }
 function accForm(id) {
@@ -1839,6 +1879,9 @@ let deferredInstall = null;
 const ACT = {
   tab: (d) => { UI.tab = d.tab; render(); window.scrollTo(0, 0); },
   closeSheet: () => closeSheet(),
+  togglePalette: () => { S.settings.palette = S.settings.palette === 'turkuaz' ? '' : 'turkuaz'; applyTheme(); save(); render(); toast(S.settings.palette ? 'Turkuaz tema açıldı' : 'Standart tema'); },
+  showGuide: () => { S.guideHidden = false; save(); UI.tab = 'home'; render(); window.scrollTo(0, 0); },
+  hideGuide: () => { S.guideHidden = true; save(); render(); toast('Rehber gizlendi · Ayarlar\'dan tekrar açabilirsiniz'); },
   toggleTheme: () => { S.settings.theme = S.settings.theme === 'light' ? 'dark' : 'light'; applyTheme(); save(); render(); },
   fabMenu: () => openSheet('Yeni kayıt', `<div class="grid2">
     ${[['newTx', 'gider', '↑', 'Gider'], ['newTx', 'gelir', '↓', 'Gelir'], ['newEsmm', '', '🧾', 'e-SMM'], ['newDebt', '', '🤝', 'Borç / Alacak'], ['newTax', '', '🏛️', 'Vergi / SGK ödemesi'], ['scanQR', '', '⌗', 'QR okut (e-Fatura)'], ['scanReceipt', '', '📷', 'Fiş fotoğrafı'], ['voice', '', '🎙️', 'Sesli / yazılı kayıt'], ['newTx', 'transfer', '⇄', 'Transfer / kart ödemesi'], ['newTx', 'cekis', '↗', 'İşletmeden çekilen'], ['newParty', '', '🏢', 'Yeni cari']].map(([a, t, i, l]) => `<div class="qa" data-act="${a}" data-type="${t}"><b>${i}</b>${l}</div>`).join('')}</div>`),
@@ -1884,12 +1927,12 @@ const ACT = {
   backupEnc: async () => { const pw = await askText('Şifreli yedek', 'Yedek şifresi (unutmayın, kurtarılamaz)', 'password'); if (pw && pw.length >= 4) makeBackup(pw); else toast('En az 4 karakter'); },
   restore: () => { const i = $('#jsonPick'); i.value = ''; i.onchange = () => i.files[0] && restoreBackup(i.files[0]); i.click(); },
   loadSample: async () => { if (S.tx.length || S.debts.length) { if (!(await askConfirm('Mevcut veriler silinip örnek veriler yüklensin mi?', 'Yükle'))) return; } await DB.clear('files'); loadSample(); },
-  resetAll: async () => { if (await askConfirm('TÜM veriler silinsin mi? Bu işlem geri alınamaz.', 'Hepsini sil')) { const th = S.settings.theme; S = defaultState(); S.settings.theme = th; await DB.clear('files'); await flush(); render(); toast('Veriler silindi'); } },
+  resetAll: async () => { if (await askConfirm('TÜM veriler silinsin mi? Bu işlem geri alınamaz.', 'Hepsini sil')) { const th = S.settings.theme, pl = S.settings.palette; S = defaultState(); S.settings.theme = th; S.settings.palette = pl; await DB.clear('files'); await flush(); render(); toast('Veriler silindi'); } },
   install: async () => { if (!deferredInstall) return; deferredInstall.prompt(); await deferredInstall.userChoice; deferredInstall = null; render(); },
 };
 document.addEventListener('click', (e) => {
   const el = e.target.closest('[data-act]'); if (!el) { if (e.target.id === 'sheet') closeSheet(); return; }
-  const fn = ACT[el.dataset.act]; if (fn) { if (el.closest('#sheet') && !['pay', 'closeSheet', 'viewPhoto', 'printEkstre', 'dlEkstre', 'delPay', 'qrFromImage'].includes(el.dataset.act)) closeSheet(); fn(el.dataset, el, e); }
+  const fn = ACT[el.dataset.act]; if (fn) { markTried(el.dataset.act, el.dataset); if (el.closest('#sheet') && !['pay', 'closeSheet', 'viewPhoto', 'printEkstre', 'dlEkstre', 'delPay', 'qrFromImage'].includes(el.dataset.act)) closeSheet(); fn(el.dataset, el, e); }
 });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#sheet').classList.contains('hidden')) closeSheet(); });
 window.addEventListener('afterprint', () => document.body.classList.remove('print-mode'));
@@ -1906,7 +1949,12 @@ document.addEventListener('submit', (e) => {
 });
 
 /* ---------- render ---------- */
-function applyTheme() { document.documentElement.dataset.theme = S.settings.theme || 'dark'; $('meta[name=theme-color]').content = S.settings.theme === 'light' ? '#f3f5f9' : '#0b0f19'; }
+function applyTheme() {
+  const de = document.documentElement, light = S.settings.theme === 'light', tq = S.settings.palette === 'turkuaz';
+  de.dataset.theme = S.settings.theme || 'dark';
+  if (tq) de.dataset.palette = 'turkuaz'; else delete de.dataset.palette;
+  $('meta[name=theme-color]').content = tq ? (light ? '#ecf9f7' : '#05191c') : (light ? '#f3f5f9' : '#0b0f19');
+}
 function render() {
   const v = { home: viewHome, tx: viewTx, cari: viewCari, report: viewReport, settings: viewSettings }[UI.tab] || viewHome;
   $('#view').innerHTML = v();

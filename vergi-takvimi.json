@@ -1,15 +1,15 @@
 {
-  "surum": "2026-11-28",
+  "surum": "2026-12-15",
   "aciklama": "FOZ Defter vergi takvimi güncellemeleri. Nasıl düzenleneceği VERGI-TAKVIMI.md dosyasında.",
   "tarih_degisiklikleri": [],
   "ek_tarihler": [],
   "duyurular": [
     {
-      "id": "v101-geri-bildirim",
-      "baslik": "Sürüm 1.0.1 ve geri bildirim",
-      "mesaj": "Teşekkürler! Test sürecindeyiz. Ana sayfadaki \"Görüşün bizim için önemli\" kartından Play Store'da özel geri bildirim yazabilir veya e-posta gönderebilirsin. Her görüş uygulamayı geliştiriyor.",
-      "baslangic": "2026-11-28",
-      "bitis": "2026-12-15"
+      "id": "v102-rehber",
+      "baslik": "Sürüm 1.0.2: Turkuaz tema ve başlangıç rehberi",
+      "mesaj": "Yeni: Ayarlar'dan turkuaz tema ve ana sayfada adım adım başlangıç rehberi. Rehberdeki adımları deneyip görüşünü Play Store'daki \"Geliştiriciye özel geri bildirim\" bölümüne yazarsan çok sevinirim. Teşekkürler!",
+      "baslangic": "2026-12-14",
+      "bitis": "2026-12-31"
     }
   ]
 }
