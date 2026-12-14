@@ -1305,8 +1305,8 @@ function guideSteps() {
 function guideCard() {
   if (S.guideHidden) return '';
   const st = guideSteps(), done = st.filter((x) => x.ok).length;
-  if (done === st.length) return '';
-  return `<div class="card guide" style="border-color:var(--acc)"><h2>🚀 Başlangıç rehberi <small>${done}/${st.length}</small></h2>
+  if (done === st.length && !S.guideShowAll) return '';
+  return `<div class="card guide" style="border-color:var(--acc)"><h2>🚀 Başlangıç rehberi <small>${done === st.length ? 'Tümü tamam 🎉' : done + '/' + st.length}</small></h2>
     <div class="gbar"><i style="width:${Math.round(done / st.length * 100)}%"></i></div>
     ${st.map((x) => `<div class="row${x.ok ? ' done' : ''}" data-act="${x.act}"${x.tab ? ` data-tab="${x.tab}"` : ''}><div class="m" style="white-space:normal"><b>${x.ok ? '✅' : '⬜'}</b> ${esc(x.t)}${x.ok ? '' : `<div class="small muted" style="margin-top:2px">${esc(x.h)}</div>`}</div></div>`).join('')}
     <div class="btns" style="margin-top:10px"><button class="btn sm" data-act="hideGuide">Rehberi gizle</button><button class="btn sm" data-act="feedback">💬 Görüş bildir</button></div></div>`;
@@ -1497,8 +1497,8 @@ function viewSettings() {
     <div class="note">Yedeği Google Drive'ınıza veya istediğiniz klasöre kaydedin. Veriler yalnızca bu cihazda/tarayıcıda durur; tarayıcı verisini silerseniz yedek olmadan geri gelmez.</div>
     <div class="btns"><button class="btn" data-act="loadSample">Örnek veri yükle</button><button class="btn danger" data-act="resetAll">Tüm verileri sil</button></div></div>
   <div class="card"><h2>Görünüm ve kurulum</h2>
-    <div class="btns" style="margin-bottom:8px"><button class="btn" data-act="toggleTheme">Açık / koyu tema</button><button class="btn${S.settings.palette === 'turkuaz' ? ' primary' : ''}" data-act="togglePalette">${S.settings.palette === 'turkuaz' ? '✓ Turkuaz tema' : '🎨 Turkuaz tema'}</button><button class="btn" data-act="showGuide">🚀 Başlangıç rehberi</button>${deferredInstall ? '<button class="btn primary" data-act="install">📲 Uygulamayı yükle</button>' : ''}</div>
-    ${matchMedia('(display-mode: standalone)').matches ? '' : '<div class="small muted">Telefonda: Chrome menüsü → "Ana ekrana ekle". iPhone\'da: Safari → Paylaş → "Ana Ekrana Ekle".</div>'}</div>
+    <div class="btns" style="margin-bottom:8px"><button class="btn" data-act="toggleTheme">Açık / koyu tema</button><button class="btn${S.settings.palette === 'turkuaz' ? ' primary' : ''}" data-act="togglePalette">${S.settings.palette === 'turkuaz' ? '✓ Turkuaz tema' : '🎨 Turkuaz tema'}</button><button class="btn" data-act="showGuide">🚀 Başlangıç rehberi</button>${launchInfo.startsWith('Play') ? '' : `<a class="btn primary" href="${PLAY_URL}" target="_blank" rel="noopener" style="text-decoration:none">▶ Google Play'den indir</a>`}</div>
+    ${launchInfo.startsWith('Play') ? '' : '<div class="small muted">FOZ Defter, Google Play\'deki uygulamadan kullanılır.</div>'}</div>
   <div class="card" style="text-align:center"><img src="icon.svg" width="72" height="72" style="border-radius:16px" alt=""><h2 style="justify-content:center;margin-top:8px">FOZ Defter - Ön Muhasebe</h2>
     <div class="small muted">Sürüm ${VERSION}<br>Açılış: ${esc(launchInfo)}<br>Created by <b>Fatih Özdemiroğlu</b><br><span class="ok">FOZ Analytics</span> · Smart apps for smarter finances<br>Uygulamalarım ve çözümlerim: <a href="mailto:info@ozdemirogludanismanlik.com">info@ozdemirogludanismanlik.com</a><br><a href="gizlilik.html" target="_blank" rel="noopener">Gizlilik politikası</a></div><div class="btns" style="justify-content:center;margin:10px 0"><button class="btn" data-act="feedback">💬 Geri bildirim gönder</button><button class="btn" data-act="whatsNew">🆕 Yenilikler</button></div>
     <div class="note" style="text-align:left">FOZ Defter kayıt ve takip uygulamasıdır; e-Fatura veya e-SMM düzenlemez, yasal defter yerine geçmez. Vergi hesaplamaları bilgi amaçlıdır; kesin işlemler için mali müşavirinize danışın.</div></div>`;
@@ -1881,8 +1881,8 @@ const ACT = {
   tab: (d) => { UI.tab = d.tab; render(); window.scrollTo(0, 0); },
   closeSheet: () => closeSheet(),
   togglePalette: () => { S.settings.palette = S.settings.palette === 'turkuaz' ? '' : 'turkuaz'; applyTheme(); save(); render(); toast(S.settings.palette ? 'Turkuaz tema açıldı' : 'Standart tema'); },
-  showGuide: () => { S.guideHidden = false; save(); UI.tab = 'home'; render(); window.scrollTo(0, 0); },
-  hideGuide: () => { S.guideHidden = true; save(); render(); toast('Rehber gizlendi · Ayarlar\'dan tekrar açabilirsiniz'); },
+  showGuide: () => { S.guideHidden = false; S.guideShowAll = true; save(); UI.tab = 'home'; render(); window.scrollTo(0, 0); },
+  hideGuide: () => { S.guideHidden = true; S.guideShowAll = false; save(); render(); toast('Rehber gizlendi · Ayarlar\'dan tekrar açabilirsiniz'); },
   toggleTheme: () => { S.settings.theme = S.settings.theme === 'light' ? 'dark' : 'light'; applyTheme(); save(); render(); },
   fabMenu: () => openSheet('Yeni kayıt', `<div class="grid2">
     ${[['newTx', 'gider', '↑', 'Gider'], ['newTx', 'gelir', '↓', 'Gelir'], ['newEsmm', '', '🧾', 'e-SMM'], ['newDebt', '', '🤝', 'Borç / Alacak'], ['newTax', '', '🏛️', 'Vergi / SGK ödemesi'], ['scanQR', '', '⌗', 'QR okut (e-Fatura)'], ['scanReceipt', '', '📷', 'Fiş fotoğrafı'], ['voice', '', '🎙️', 'Sesli / yazılı kayıt'], ['newTx', 'transfer', '⇄', 'Transfer / kart ödemesi'], ['newTx', 'cekis', '↗', 'İşletmeden çekilen'], ['newParty', '', '🏢', 'Yeni cari']].map(([a, t, i, l]) => `<div class="qa" data-act="${a}" data-type="${t}"><b>${i}</b>${l}</div>`).join('')}</div>`),
@@ -1974,7 +1974,7 @@ function handleUrlAction(urlStr) {
 }
 
 /* ---------- yalnızca Google Play uygulaması ---------- */
-const GATE_ON = false; // true: tarayıcıdan açılışta uygulama kapatılır, yalnızca Play uygulaması çalışır
+const GATE_ON = true; // true: tarayıcıdan açılışta uygulama kapatılır, yalnızca Play uygulaması çalışır
 let launchInfo = '';
 function playAllowed() {
   try {
@@ -1987,6 +1987,7 @@ function playAllowed() {
   } catch (e) { return true; } // emin olunamazsa engelleme
 }
 function renderGate() {
+  if (!document.body.classList.contains('gated')) window.addEventListener('beforeinstallprompt', (e) => e.preventDefault());
   document.body.classList.add('gated');
   const has = S.tx.length || S.debts.length || S.parties.length;
   $('#view').innerHTML = `<div class="gate"><div class="card">
