@@ -8,7 +8,13 @@
     "webContentsDebuggingEnabled": false
   },
   "plugins": {
-    "SystemBars": { "insetsHandling": "native", "initialViewportFitValueHint": "cover", "style": "DARK" },
-    "LocalNotifications": { "smallIcon": "ic_stat_foz", "iconColor": "#5fd3a0" }
+    "SystemBars": {
+      "insetsHandling": "native",
+      "initialViewportFitValueHint": "contain"
+    },
+    "LocalNotifications": {
+      "smallIcon": "ic_stat_foz",
+      "iconColor": "#5fd3a0"
+    }
   }
 }
