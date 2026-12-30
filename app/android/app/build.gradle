@@ -31,9 +31,9 @@ android {
         if (ksFile) {
             release {
                 storeFile file(ksFile)
-                storePassword System.getenv('FOZ_KEYSTORE_PASSWORD')
-                keyAlias System.getenv('FOZ_KEY_ALIAS')
-                keyPassword System.getenv('FOZ_KEY_PASSWORD')
+                storePassword System.getenv('FOZ_KEYSTORE_PASSWORD')?.trim()
+                keyAlias System.getenv('FOZ_KEY_ALIAS')?.trim()
+                keyPassword System.getenv('FOZ_KEY_PASSWORD')?.trim()
             }
         }
     }
