@@ -130,7 +130,7 @@ svg.chart{width:100%;height:auto;display:block}
 <body>
 <header class="top">
   <img src="icon.svg" alt="FOZ Defter">
-  <div class="t"><div class="brand">FOZ Analytics</div><h1>FOZ Defter</h1><div class="sub" id="hdrSub">Ön Muhasebe · Sürüm 1.0.2</div></div>
+  <div class="t"><div class="brand">FOZ Analytics</div><h1>FOZ Defter</h1><div class="sub" id="hdrSub">Ön Muhasebe · Sürüm 1.1.0</div></div>
   <button class="iconbtn" data-act="openBell" title="Vadeler ve bildirimler">🔔<span class="badge" id="bellBadge" hidden>0</span></button>
   <button class="iconbtn" data-act="toggleTheme" title="Tema">🌓</button>
 </header>
@@ -157,10 +157,24 @@ svg.chart{width:100%;height:auto;display:block}
    Tüm veriler cihazda (IndexedDB). Sunucu yok.
    ========================================================= */
 
-const VERSION = '1.0.2';
+const VERSION = '1.1.0';
 const PLAY_URL = 'https://play.google.com/store/apps/details?id=com.fozanalytics.defter';
+/* ---------- Android uygulaması (Capacitor): tarayıcı kullanılmaz ---------- */
+const CAP = window.Capacitor;
+const NATIVE = !!(CAP && typeof CAP.isNativePlatform === 'function' && CAP.isNativePlatform());
+const NP = NATIVE ? (CAP.Plugins || {}) : {};
+const PLAY_MARKET = 'market://details?id=com.fozanalytics.defter';
+const CAL_REMOTE = 'https://fozdemiroglu.github.io/FOZ-Defter/vergi-takvimi.json';
+const playHref = () => (NATIVE ? PLAY_MARKET : PLAY_URL);
 const FEEDBACK_MAIL = 'info@ozdemirogludanismanlik.com';
 const CHANGELOG = [
+  { v: '1.1.0', date: '2026-12-31', items: [
+    '📱 FOZ Defter artık tamamen yerel bir Android uygulaması: tarayıcı kullanmadan, kendi içinde ve internetsiz çalışır.',
+    '🔔 Vade, kart ve vergi hatırlatmaları uygulama kapalıyken de zamanında gelir; bildirimden "Ödendi" ya da "Yarın hatırlat" seçilebilir.',
+    '🎙️ Sesli kayıt telefonun kendi Türkçe ses tanımasıyla çalışır.',
+    '📤 Excel, ZIP ve yedek dosyaları Android paylaşım menüsüyle Drive, WhatsApp veya Dosyalar\'a gönderilir.',
+    '↩️ Geri tuşu açık pencereyi kapatır, ana sayfaya döner.',
+  ] },
   { v: '1.0.2', date: '2026-12-15', items: [
     '🎨 Turkuaz tema: Ayarlar → Görünüm ve kurulum bölümünden açabilirsiniz. Üstteki 🌓 düğmesiyle açık ve koyu hâli arasında geçiş yapılır.',
     '🚀 Başlangıç rehberi: Ana sayfada QR okutma, sesli kayıt, vadeli alacak, bildirimler, raporlar ve Excel gibi özellikleri adım adım tanıtan kontrol listesi. Test kullanıcılarının QR ve sesli kaydı daha az keşfettiği görüldüğü için eklendi.',
@@ -184,7 +198,7 @@ function feedbackMailto() {
   return 'mailto:' + FEEDBACK_MAIL + '?subject=' + encodeURIComponent('FOZ Defter geri bildirim · sürüm ' + VERSION) + '&body=' + encodeURIComponent(body);
 }
 function feedbackButtons() {
-  return `<div class="btns"><a class="btn primary" href="${PLAY_URL}" target="_blank" rel="noopener" style="text-decoration:none">⭐ Play Store'da yaz</a><a class="btn" href="${feedbackMailto()}" style="text-decoration:none">✉️ E-posta gönder</a></div>
+  return `<div class="btns"><a class="btn primary" href="${playHref()}"${NATIVE ? '' : ' target="_blank" rel="noopener"'} style="text-decoration:none">⭐ Play Store'da yaz</a><a class="btn" href="${feedbackMailto()}" style="text-decoration:none">✉️ E-posta gönder</a></div>
     <div class="small muted" style="margin-top:8px">Play Store'da FOZ Defter sayfasının altındaki <b>"Geliştiriciye özel geri bildirim"</b> bölümüne yazabilirsiniz. O bölüm görünmüyorsa e-posta gönderin.</div>`;
 }
 function changelogHTML() {
@@ -314,7 +328,7 @@ let S = defaultState();
 const UI = { tab: 'home', txMonth: ymOf(today()), txFilter: 'all', txSearch: '', cariTab: 'kisiler', debtFilter: 'acik', cariSearch: '', repMode: 'ay', repMonth: ymOf(today()), repYear: today().slice(0, 4) };
 
 let saveT;
-function save() { clearTimeout(saveT); saveT = setTimeout(flush, 120); }
+function save() { clearTimeout(saveT); saveT = setTimeout(flush, 120); if (NATIVE) planNative(); }
 async function flush() { clearTimeout(saveT); try { await DB.put('kv', 'state', JSON.parse(JSON.stringify(S))); } catch (e) { toast('Kaydedilemedi: ' + e.message); } }
 
 function mergeDefaults(st) {
@@ -1157,11 +1171,33 @@ function parseCommand(text) {
   return drafts;
 }
 let recog = null;
+function nativeRecognizer() {
+  const P = NP.SpeechRecognition; let hs = [], ended = false;
+  const emit = (txt) => { if (txt && o.onresult) o.onresult({ results: [[{ transcript: txt }]] }); };
+  const o = {
+    onresult: null, onerror: null, onend: null,
+    end() { if (ended) return; ended = true; hs.forEach((h) => { try { h.remove(); } catch (e) { } }); hs = []; if (o.onend) o.onend(); },
+    fail(msg) { if (o.onerror) o.onerror({ error: msg }); o.end(); },
+    async start() {
+      try {
+        let p = await P.checkPermissions(); if (p.speechRecognition !== 'granted') p = await P.requestPermissions();
+        if (p.speechRecognition !== 'granted') return o.fail('mikrofon izni verilmedi');
+        const av = await P.available(); if (!av || !av.available) return o.fail('cihazda ses tanıma hizmeti yok');
+        hs.push(await P.addListener('partialResults', (d) => emit(d && d.matches && d.matches[0])));
+        hs.push(await P.addListener('listeningState', (d) => { if (d && d.status === 'stopped') o.end(); }));
+        const r = await P.start({ language: 'tr-TR', maxResults: 1, partialResults: true, popup: false });
+        if (r && r.matches) emit(r.matches[0]);
+      } catch (e) { o.fail((e && e.message) || 'ses alınamadı'); }
+    },
+    abort() { try { P.stop(); } catch (e) { } o.end(); },
+  };
+  return o;
+}
 function stopVoice() { if (recog) { try { recog.abort(); } catch (e) { } recog = null; } }
 function openVoice() {
-  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const SR = NATIVE ? (NP.SpeechRecognition ? nativeRecognizer : null) : (window.SpeechRecognition || window.webkitSpeechRecognition);
   openSheet('Sesli / yazılı kayıt', `
-    ${SR ? '<button class="mic" id="micBtn" type="button">🎙️</button><p class="small muted" style="text-align:center" id="micMsg">Mikrofona basıp konuşun</p>' : '<div class="note w">Bu tarayıcı sesli komutu desteklemiyor (Chrome önerilir). Aynı komutu yazarak deneyebilirsiniz.</div>'}
+    ${SR ? '<button class="mic" id="micBtn" type="button">🎙️</button><p class="small muted" style="text-align:center" id="micMsg">Mikrofona basıp konuşun</p>' : '<div class="note w">Bu cihazda sesli komut kullanılamıyor. Aynı komutu yazarak deneyebilirsiniz.</div>'}
     <label class="f">Komut<textarea id="vText" placeholder="Örn: Bugün markete 300 TL verdim, benzine 1.500 TL harcadım"></textarea></label>
     <button class="btn primary block" id="vParse">Çözümle</button>
     <div class="note">Örneğe dokunun, kutuya yazılsın; sonra "Çözümle"ye basın:<div class="btns" style="margin-top:6px">${['ABC firmasından 50.000 TL tahsilat aldım', 'XYZ firmasına 300 bin TL borcum var, vadesi 30 gün', 'Elektrik faturası 1.850 TL ödedim', 'Dün 1.500 TL yakıt aldım kredi kartıyla'].map((x) => `<button type="button" class="btn sm vEx">${esc(x)}</button>`).join('')}</div><div class="small muted" style="margin-top:6px">İpucu: Tutarı, kimden/kime olduğunu ve varsa vadeyi söyleyin. Sessiz bir ortamda, kısa cümlelerle daha iyi anlar.</div></div>
@@ -1222,7 +1258,17 @@ function renderDrafts(drafts, box) {
 }
 
 /* ---------- bildirimler (yerel, sunucusuz) ---------- */
+const notifId = (k) => { let h = 7; for (let i = 0; i < k.length; i++) h = (h * 31 + k.charCodeAt(i)) | 0; return (Math.abs(h) % 2000000000) + 1; };
+let notifPermCache = 'default';
+function notifPerm() { return NATIVE ? notifPermCache : ('Notification' in window ? Notification.permission : 'unsupported'); }
+function nativeNotif(key, title, body, data, at) {
+  const n = { id: notifId(key), title, body, smallIcon: 'ic_stat_foz', iconColor: '#5fd3a0', channelId: 'foz-hatirlatma', extra: data || {}, isExactNotification: false };
+  if (data && data.debtId) n.actionTypeId = 'DEBT';
+  if (at) n.schedule = { at, allowWhileIdle: true };
+  return n;
+}
 async function showNotif(title, body, tag, data) {
+  if (NATIVE) { try { await NP.LocalNotifications.schedule({ notifications: [nativeNotif(tag || String(Date.now()), title, body, data)] }); return true; } catch (e) { return false; } }
   try {
     const reg = navigator.serviceWorker && (await navigator.serviceWorker.getRegistration());
     const opt = { body, tag, icon: 'icon-192.png', badge: 'icon-192.png', data: data || {} };
@@ -1232,11 +1278,11 @@ async function showNotif(title, body, tag, data) {
   } catch (e) { return false; }
 }
 async function checkNotifs() {
-  const n = S.settings.notif; if (!n.enabled || !('Notification' in window) || Notification.permission !== 'granted') return;
+  const n = S.settings.notif; if (!n.enabled || notifPerm() !== 'granted') return;
   const now = new Date(); const [hh, mm] = (n.hour || '09:00').split(':').map(Number);
   if (now.getHours() * 60 + now.getMinutes() < hh * 60 + mm) return;
   const t = today(); let changed = false;
-  const fire = async (key, title, body, data) => { if (S.notifLog[key]) return; S.notifLog[key] = t; changed = true; await showNotif(title, body, key, data); };
+  const fire = async (key, title, body, data) => { if (S.notifLog[key]) return; S.notifLog[key] = t; changed = true; const pl = S.notifPlan && S.notifPlan[key]; if (pl && new Date(pl) <= now) return; /* uygulama kapalıyken zaten gösterildi */ await showNotif(title, body, key, data); };
   for (const d of S.debts) {
     if (!isOpen(d) || !d.due) continue;
     if ((d.dir === 'borc' && !n.odeme) || (d.dir === 'alacak' && !n.tahsilat)) continue;
@@ -1253,9 +1299,83 @@ async function checkNotifs() {
   if (changed) save();
 }
 async function askNotifPermission() {
+  if (NATIVE) {
+    try { const p = await NP.LocalNotifications.requestPermissions(); notifPermCache = p.display === 'granted' ? 'granted' : (p.display === 'denied' ? 'denied' : 'default'); } catch (e) { }
+    toast(notifPermCache === 'granted' ? 'Bildirimler açıldı' : 'Bildirim izni verilmedi. Telefonun Ayarlar → Uygulamalar → FOZ Defter → Bildirimler bölümünden açabilirsiniz.'); render(); checkNotifs(); planNative(true); return;
+  }
   if (!('Notification' in window)) { toast('Bu tarayıcı bildirim desteklemiyor'); return; }
   const r = await Notification.requestPermission(); toast(r === 'granted' ? 'Bildirimler açıldı' : 'Bildirim izni verilmedi'); render(); checkNotifs();
 }
+/* Android: gelecekteki hatırlatmalar önceden kurulur, uygulama kapalıyken de gelir */
+function futureNotifs() {
+  const n = S.settings.notif, out = []; if (!n.enabled) return out;
+  const now = new Date(), t = today(), [hh, mm] = (n.hour || '09:00').split(':').map(Number);
+  const atOf = (ds) => { const [y, mo, d] = ds.split('-').map(Number); return new Date(y, mo - 1, d, hh, mm, 0); };
+  const add = (key, ds, title, body, data) => { const at = atOf(ds); if (at > now && !S.notifLog[key]) out.push({ key, at, title, body, data }); };
+  for (const d of S.debts) {
+    if (!isOpen(d) || !d.due) continue;
+    if ((d.dir === 'borc' && !n.odeme) || (d.dir === 'alacak' && !n.tahsilat)) continue;
+    const name = debtTitle(d), amt = money(remOf(d));
+    if (d.snooze && d.snooze >= t) add(d.id + '|snz' + d.snooze, d.snooze, (d.dir === 'borc' ? 'Ödeme hatırlatması: ' : 'Tahsilat hatırlatması: ') + name, `${amt} · vade ${fd(d.due)}`, { debtId: d.id });
+    for (const off of d.remind || n.days) { const ds = addDays(d.due, -off); if (ds >= t) add(d.id + '|' + off, ds, (d.dir === 'borc' ? '🔔 Ödeme hatırlatması: ' : '🔔 Tahsilat hatırlatması: ') + name, `${amt} · vade ${fd(d.due)}` + (off === 0 ? ' · bugün' : ` · ${off} gün kaldı`), { debtId: d.id }); }
+    for (let k = 0; k < 6; k++) { const ds = addDays(d.due, 1 + 7 * k); if (ds >= t) add(d.id + '|late' + k, ds, (d.dir === 'borc' ? '⚠️ Ödeme gecikti: ' : '⚠️ Tahsilat gecikti: ') + name, `${amt} · vade ${fd(d.due)} geçti`, { debtId: d.id }); }
+  }
+  if (n.kart) { const bal = balances(); for (const a of S.accounts) if (a.type === 'kart') { const due = nextCardDue(a); const owe = -(bal[a.id] || 0); if (!due || owe <= 0.009) continue; for (const off of n.days) { const ds = addDays(due, -off); if (ds >= t) add('card|' + a.id + '|' + due + '|' + off, ds, '💳 Kart son ödeme: ' + a.name, `${money(owe)} · son ödeme ${fd(due)}`); } } }
+  if (n.vergi) for (const e of taxEvents(t, addDays(t, 60))) for (const off of [3, 1, 0]) { const ds = addDays(e.due, -off); if (ds >= t) add(e.id + '|' + off, ds, '🧾 ' + e.title, `Son gün ${fd(e.due)}. Mali müşavirinizle teyit edin.`); }
+  return out.sort((a, b) => a.at - b.at).slice(0, 60);
+}
+let planT = null, planSig = '', planForce = false;
+function planNative(force) {
+  if (!NATIVE || !NP.LocalNotifications) return;
+  clearTimeout(planT); planForce = planForce || !!force;
+  planT = setTimeout(async () => {
+    force = planForce; planForce = false;
+    try {
+      const list = notifPerm() === 'granted' ? futureNotifs() : [];
+      const sig = JSON.stringify(list.map((x) => [x.key, +x.at, x.title, x.body]));
+      if (!force && sig === planSig) return; planSig = sig;
+      const pend = await NP.LocalNotifications.getPending();
+      if (pend && pend.notifications && pend.notifications.length) await NP.LocalNotifications.cancel({ notifications: pend.notifications.map((x) => ({ id: x.id })) });
+      S.notifPlan = {};
+      if (list.length) { await NP.LocalNotifications.schedule({ notifications: list.map((x) => nativeNotif(x.key, x.title, x.body, x.data, x.at)) }); list.forEach((x) => (S.notifPlan[x.key] = x.at.toISOString())); }
+      flush();
+    } catch (e) { }
+  }, planForce ? 50 : 1500);
+}
+async function initNativePerm() { try { const p = await NP.LocalNotifications.checkPermissions(); const v = p.display === 'granted' ? 'granted' : (p.display === 'denied' ? 'denied' : 'default'); if (v !== notifPermCache) { notifPermCache = v; render(); planNative(true); } } catch (e) { } }
+async function initNative() {
+  if (!NATIVE) return;
+  const LN = NP.LocalNotifications;
+  if (LN) {
+    try { const p = await LN.checkPermissions(); notifPermCache = p.display === 'granted' ? 'granted' : (p.display === 'denied' ? 'denied' : 'default'); } catch (e) { }
+    try { await LN.createChannel({ id: 'foz-hatirlatma', name: 'Vade ve vergi hatırlatmaları', description: 'Ödeme, tahsilat, kart ve vergi son günleri', importance: 4, visibility: 1 }); } catch (e) { }
+    try { await LN.registerActionTypes({ types: [{ id: 'DEBT', actions: [{ id: 'paid', title: 'Ödendi', foreground: true }, { id: 'snooze', title: 'Yarın hatırlat', foreground: true }] }] }); } catch (e) { }
+    try {
+      await LN.addListener('localNotificationActionPerformed', (ev) => {
+        const x = (ev && ev.notification && ev.notification.extra) || {}; if (!x.debtId) return;
+        const a = ev.actionId === 'paid' ? 'paid' : (ev.actionId === 'snooze' ? 'snooze' : 'open');
+        setTimeout(() => { handleUrlAction('index.html?action=' + a + '&debt=' + encodeURIComponent(x.debtId)); planNative(true); }, 300);
+      });
+    } catch (e) { }
+  }
+  if (NP.App) {
+    try {
+      await NP.App.addListener('backButton', () => {
+        if (!$('#sheet').classList.contains('hidden')) { closeSheet(); return; }
+        if (UI.tab !== 'home') { UI.tab = 'home'; render(); window.scrollTo(0, 0); return; }
+        NP.App.minimizeApp();
+      });
+    } catch (e) { }
+  }
+  document.addEventListener('click', (e) => {
+    const a = e.target.closest && e.target.closest('a[href]'); if (!a) return;
+    const h = a.getAttribute('href') || '';
+    if (/^(mailto:|market:|tel:)/i.test(h)) return; // e-posta / Play Store uygulaması açılır
+    if (/gizlilik\.html/i.test(h)) { e.preventDefault(); e.stopPropagation(); openPrivacy(); return; }
+    if (/^https?:/i.test(h)) { e.preventDefault(); e.stopPropagation(); if (/play\.google\.com/i.test(h)) location.href = PLAY_MARKET; }
+  }, true);
+}
+function openPrivacy() { openSheet('Gizlilik politikası', '<iframe src="gizlilik.html" style="width:100%;height:70vh;border:0;border-radius:12px;background:#fff"></iframe>'); }
 
 /* ---------- görünümler ---------- */
 function txRow(t) {
@@ -1291,7 +1411,7 @@ function markTried(act, d) {
   if (!k) return; S.tried = S.tried || {}; if (!S.tried[k]) { S.tried[k] = today(); save(); guideDirty = true; }
 }
 function guideSteps() {
-  const tr = S.tried || {}, perm = 'Notification' in window ? Notification.permission : 'unsupported';
+  const tr = S.tried || {}, perm = notifPerm();
   return [
     { ok: S.parties.length > 0, act: 'newParty', t: '👥 Müşteri veya tedarikçi ekleyin', h: 'Cari kartı açın; borç-alacak ve ekstre bu karta bağlanır.' },
     { ok: S.debts.length > 0, act: 'newDebt', t: '📅 Vadeli bir alacak veya borç girin', h: 'İşlem tarihi ve vade girin; ödenince "Ödendi" olarak işaretleyin.' },
@@ -1301,6 +1421,13 @@ function guideSteps() {
     { ok: !!tr.report, act: 'tab', tab: 'report', t: '📊 Raporlara ve alacak yaşlandırmaya bakın', h: 'Gelir-gider, KDV özeti ve kaç gündür tahsil edilemeyen alacaklar.' },
     { ok: !!tr.export, act: 'exportXlsx', t: '📤 Muhasebeci paketini Excel\'e aktarın', h: 'Ayın tüm kayıtları tek Excel dosyasında; muhasebecinize gönderebilirsiniz.' },
   ];
+}
+function migrateCard() {
+  if (!NATIVE || S.migDone || S.tx.length || S.debts.length || S.parties.length) return '';
+  return `<div class="card" style="border-color:var(--blue)"><h2>📦 Önceki sürümdeki kayıtlarınız</h2>
+    <p class="small muted" style="margin-top:0">FOZ Defter artık tamamen yerel bir uygulama ve kayıtlarını yeni bir yerde tutuyor. Önceki sürümde kayıt girdiyseniz bir kez taşımanız yeterli:</p>
+    <div class="small" style="line-height:1.6">1) Telefonunuzun tarayıcısında <b>fozdemiroglu.github.io/FOZ-Defter</b> adresini açın.<br>2) Açılan sayfada <b>💾 Yedek al</b>'a dokunun.<br>3) Burada <b>Ayarlar → Yedekten yükle</b> ile indirilen dosyayı seçin.</div>
+    <div class="btns" style="margin-top:10px"><button class="btn sm" data-act="migDone">Taşınacak kaydım yok</button></div></div>`;
 }
 function guideCard() {
   if (S.guideHidden) return '';
@@ -1320,9 +1447,10 @@ function viewHome() {
   const kd = kdvTable(today().slice(0, 4)).find((r) => r.ym === ymOf(today()));
   const ag = agenda(30); const ins = insights();
   const recent = [...S.tx].sort((a, b) => b.date.localeCompare(a.date) || (b.created || 0) - (a.created || 0)).slice(0, 5);
-  const perm = 'Notification' in window ? Notification.permission : 'unsupported';
+  const perm = notifPerm();
   return `
   ${!S.tx.length && !S.debts.length ? `<div class="card"><h2>Hoş geldiniz 👋</h2><p class="small muted" style="margin-top:0">Denemek için örnek verileri yükleyebilir ya da doğrudan kayıt girmeye başlayabilirsiniz. Tüm veriler bu cihazda saklanır.</p><div class="btns"><button class="btn primary" data-act="loadSample">Örnek verilerle dene</button><button class="btn" data-act="tab" data-tab="settings">Firma bilgilerini gir</button></div></div>` : ''}
+  ${migrateCard()}
   ${guideCard()}
   <div class="card"><div class="small muted">Kasa ve banka toplamı</div><div class="big">${money(cash)}</div>
     <div class="grid2" style="margin-top:10px">
@@ -1448,7 +1576,7 @@ function viewReport() {
 }
 function viewSettings() {
   const st = S.settings, n = st.notif, tx = st.tax, bal = balances();
-  const perm = 'Notification' in window ? Notification.permission : 'unsupported';
+  const perm = notifPerm();
   return `
   <div class="card"><h2>Firma bilgileri</h2><form id="firmF">
     <label class="f">Firma / ad soyad<input name="firma" value="${esc(st.firma)}"></label>
@@ -1475,7 +1603,7 @@ function viewSettings() {
       <div class="btns" style="margin-bottom:10px">${[[7, '7 gün önce'], [3, '3 gün önce'], [1, '1 gün önce'], [0, 'Vade günü']].map(([d, l]) => `<label class="chk" style="margin:0 10px 0 0"><input type="checkbox" name="days" value="${d}" ${n.days.includes(d) ? 'checked' : ''}>${l}</label>`).join('')}</div>
       <label class="f">Bildirim saati<input type="time" name="hour" value="${esc(n.hour)}"></label>
       <button class="btn primary">Kaydet</button></form>
-    <div class="note w">Vadeler uygulama her açıldığında kontrol edilir ve yaklaşan ödeme/tahsilatlar için bildirim gönderilir. Bildirimleri kaçırmamak için uygulamayı günde bir kez açmanız yeterli.</div></div>
+    <div class="note${NATIVE ? '' : ' w'}">${NATIVE ? 'Hatırlatmalar telefonunuza önceden kurulur; uygulama kapalıyken de seçtiğiniz saatte gelir.' : 'Vadeler uygulama her açıldığında kontrol edilir ve yaklaşan ödeme/tahsilatlar için bildirim gönderilir.'}</div></div>
   <div class="card"><h2>Vergi takvimi</h2><form id="taxF">
     <label class="chk"><input type="checkbox" name="enabled" ${tx.enabled ? 'checked' : ''}> Vergi tarihlerini ajandada göster</label>
     <label class="chk"><input type="checkbox" name="kdv" ${tx.kdv ? 'checked' : ''}> KDV beyannamesi (izleyen ayın 28'i)</label>
@@ -1601,10 +1729,19 @@ function accountantSheets(period) {
 }
 let dlCap = null;
 try { if (window.claude && typeof window.claude.use === 'function') window.claude.use('downloads').then((d) => { dlCap = d; }).catch(() => {}); } catch (e) { }
+function blobB64(blob) { return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1] || ''); r.onerror = rej; r.readAsDataURL(blob); }); }
+async function nativeShare(blob, name, title) {
+  try {
+    const w = await NP.Filesystem.writeFile({ path: name, data: await blobB64(blob), directory: 'CACHE' });
+    await NP.Share.share({ title: title || name, files: [w.uri], dialogTitle: 'Kaydet veya paylaş' });
+  } catch (e) { const m = String((e && e.message) || e); if (!/cancel/i.test(m)) toast('Dosya paylaşılamadı: ' + m); }
+}
 async function download(blob, name) {
+  if (NATIVE) return nativeShare(blob, name);
   if (dlCap) { try { await dlCap.save({ filename: name, data: blob }); return; } catch (e) { if (e && (e.code === 'declined' || e.code === 'rate_limited')) return; } }
   const u = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 5000); }
 async function shareFile(blob, name, title) {
+  if (NATIVE) return nativeShare(blob, name, title);
   const file = new File([blob], name, { type: blob.type });
   if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file], title }); return; } catch (e) { if (e.name === 'AbortError') return; } }
   download(blob, name); toast('Paylaşım desteklenmiyor; dosya indirildi');
@@ -1714,9 +1851,9 @@ function backupDue() {
 function activeAnns(unseenOnly) { const t = today(); return (remoteCal().duyurular || []).filter((a) => a && a.id && (!a.baslangic || normDate(a.baslangic) <= t) && (!a.bitis || normDate(a.bitis) >= t) && (!unseenOnly || !S.seenAnn[a.id])); }
 let calFetching = false;
 async function fetchTaxCal() {
-  if (calFetching || !/^https?:$/.test(location.protocol)) return; calFetching = true;
+  if (calFetching || (!NATIVE && !/^https?:$/.test(location.protocol))) return; calFetching = true;
   try {
-    const r = await fetch(CAL_URL + '?t=' + Date.now(), { cache: 'no-store' }); if (!r.ok) return;
+    const r = await fetch((NATIVE ? CAL_REMOTE : CAL_URL) + '?t=' + Date.now(), { cache: 'no-store' }); if (!r.ok) return;
     const j = await r.json(); if (!j || typeof j !== 'object') return;
     const changed = JSON.stringify(j) !== JSON.stringify(remoteCal());
     S.taxRemote = { at: Date.now(), data: j }; save(); if (changed) { render(); checkNotifs(); }
@@ -1881,6 +2018,7 @@ const ACT = {
   tab: (d) => { UI.tab = d.tab; render(); window.scrollTo(0, 0); },
   closeSheet: () => closeSheet(),
   togglePalette: () => { S.settings.palette = S.settings.palette === 'turkuaz' ? '' : 'turkuaz'; applyTheme(); save(); render(); toast(S.settings.palette ? 'Turkuaz tema açıldı' : 'Standart tema'); },
+  migDone: () => { S.migDone = true; save(); render(); },
   showGuide: () => { S.guideHidden = false; S.guideShowAll = true; save(); UI.tab = 'home'; render(); window.scrollTo(0, 0); },
   hideGuide: () => { S.guideHidden = true; S.guideShowAll = false; save(); render(); toast('Rehber gizlendi · Ayarlar\'dan tekrar açabilirsiniz'); },
   toggleTheme: () => { S.settings.theme = S.settings.theme === 'light' ? 'dark' : 'light'; applyTheme(); save(); render(); },
@@ -1920,7 +2058,7 @@ const ACT = {
   shareXlsx: () => { const x = xlsxBlob(); shareFile(x.blob, x.name, 'FOZ Defter muhasebeci paketi'); },
   exportZip: () => exportZip(), exportCsv: () => exportCsv(),
   askNotif: () => askNotifPermission(),
-  testNotif: async () => { if (!('Notification' in window) || Notification.permission !== 'granted') { toast('Önce bildirim izni verin'); return; } const ok = await showNotif('🔔 FOZ Defter test bildirimi', 'Vade bildirimleri bu şekilde görünecek.', 'test-' + Date.now()); toast(ok ? 'Test bildirimi gönderildi' : 'Bildirim gösterilemedi'); },
+  testNotif: async () => { if (notifPerm() !== 'granted') { toast('Önce bildirim izni verin'); return; } const ok = await showNotif('🔔 FOZ Defter test bildirimi', 'Vade bildirimleri bu şekilde görünecek.', 'test-' + Date.now()); toast(ok ? 'Test bildirimi gönderildi' : 'Bildirim gösterilemedi'); },
   newAcc: () => accForm(), editAcc: (d) => accForm(d.id), newCat: () => catForm(),
   catMenu: (d) => catEditForm(d.id),
   catMenuOld: async (d) => { const c = cat(d.id); if (!c.custom) { toast('Hazır kategoriler silinemez'); return; } if (S.tx.some((t) => t.categoryId === c.id)) { toast('Bu kategoride işlem var'); return; } if (await askConfirm(c.name + ' kategorisi silinsin mi?', 'Sil')) { for (const k of ['gider', 'gelir']) S.categories[k] = S.categories[k].filter((x) => x.id !== c.id && x.parent !== c.id); save(); render(); } },
@@ -1955,6 +2093,7 @@ function applyTheme() {
   de.dataset.theme = S.settings.theme || 'dark';
   if (tq) de.dataset.palette = 'turkuaz'; else delete de.dataset.palette;
   $('meta[name=theme-color]').content = tq ? (light ? '#ecf9f7' : '#05191c') : (light ? '#f3f5f9' : '#0b0f19');
+  if (NATIVE && NP.SystemBars) NP.SystemBars.setStyle({ style: light ? 'LIGHT' : 'DARK' }).catch(() => {});
 }
 function render() {
   if (document.body.classList.contains('gated')) { renderGate(); return; }
@@ -1977,6 +2116,7 @@ function handleUrlAction(urlStr) {
 const GATE_ON = true; // true: tarayıcıdan açılışta uygulama kapatılır, yalnızca Play uygulaması çalışır
 let launchInfo = '';
 function playAllowed() {
+  if (NATIVE) return true;
   try {
     if ((document.referrer || '').startsWith('android-app://com.fozanalytics.defter')) sessionStorage.setItem('fozPlay', '1');
     if (location.hash === '#masaustu') { localStorage.setItem('fozDev', '1'); history.replaceState(null, '', location.pathname + location.search); }
@@ -2008,21 +2148,22 @@ function renderGate() {
   if (!DB.ok) setTimeout(() => toast('⚠️ Tarayıcı depolaması kullanılamıyor; veriler sayfa kapanınca kaybolur. Yedek alın.'), 800);
   applyTheme();
   const allowed = playAllowed();
-  try { launchInfo = (sessionStorage.getItem('fozPlay') === '1' ? 'Play uygulaması (bağlantı)' : (/Android/i.test(navigator.userAgent) && matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches ? 'Play uygulaması (tam ekran)' : 'Tarayıcı')) + (localStorage.getItem('fozDev') === '1' ? ' · geliştirici' : ''); } catch (e) { launchInfo = '-'; }
+  if (NATIVE) launchInfo = 'Play uygulaması (Android)'; else try { launchInfo = (sessionStorage.getItem('fozPlay') === '1' ? 'Play uygulaması (bağlantı)' : (/Android/i.test(navigator.userAgent) && matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches ? 'Play uygulaması (tam ekran)' : 'Tarayıcı')) + (localStorage.getItem('fozDev') === '1' ? ' · geliştirici' : ''); } catch (e) { launchInfo = '-'; }
   if (GATE_ON && !allowed) { renderGate(); return; }
+  await initNative();
   render();
   if (S.seenVersion !== VERSION) { const existing = S.tx.length || S.debts.length; S.seenVersion = VERSION; save(); if (existing) setTimeout(() => ACT.whatsNew(), 600); }
   try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) { }
   runRecurring();
-  if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+  if (!NATIVE && 'serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
     const hadCtrl = !!navigator.serviceWorker.controller; let reloading = false;
     navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadCtrl && !reloading) { reloading = true; flush().then(() => location.reload()); } });
     try { const reg = await navigator.serviceWorker.register('sw.js'); reg.update().catch(() => {}); } catch (e) { }
     navigator.serviceWorker.addEventListener('message', (e) => { if (e.data && e.data.type === 'notif-action') handleUrlAction(e.data.url); });
   }
   handleUrlAction(location.href);
-  checkNotifs(); setInterval(checkNotifs, 60000); fetchTaxCal(); setInterval(() => { runRecurring(); fetchTaxCal(); }, 3600000);
-  document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); else { runRecurring(); render(); checkNotifs(); fetchTaxCal(); } });
+  checkNotifs(); planNative(true); setInterval(checkNotifs, 60000); fetchTaxCal(); setInterval(() => { runRecurring(); fetchTaxCal(); }, 3600000);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); else { runRecurring(); render(); checkNotifs(); fetchTaxCal(); if (NATIVE) { initNativePerm(); planNative(); } } });
   window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferredInstall = e; if (UI.tab === 'settings') render(); });
 })();
 </script>

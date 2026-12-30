@@ -1,0 +1,14 @@
+{
+  "appId": "com.fozanalytics.defter",
+  "appName": "FOZ Defter",
+  "webDir": "www",
+  "android": {
+    "allowMixedContent": false,
+    "captureInput": false,
+    "webContentsDebuggingEnabled": false
+  },
+  "plugins": {
+    "SystemBars": { "insetsHandling": "native", "initialViewportFitValueHint": "cover", "style": "DARK" },
+    "LocalNotifications": { "smallIcon": "ic_stat_foz", "iconColor": "#5fd3a0" }
+  }
+}

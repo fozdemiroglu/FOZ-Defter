@@ -1,0 +1,82 @@
+name: Android paketi (AAB + test APK)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['index.html', 'gizlilik.html', 'jsqr.js', 'vergi-takvimi.json', 'app/**', '.github/workflows/android.yml']
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Web dosyalarını hazırla ve Android projesine aktar
+        working-directory: app
+        run: |
+          npm ci
+          node scripts/build-www.mjs
+          npx cap sync android
+
+      - name: İmza anahtarını hazırla (varsa)
+        env:
+          KS_B64: ${{ secrets.FOZ_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KS_B64" ]; then
+            echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/upload.keystore"
+            echo "FOZ_KEYSTORE_FILE=$RUNNER_TEMP/upload.keystore" >> "$GITHUB_ENV"
+            echo "İmza anahtarı bulundu: Play'e yüklenecek AAB imzalanacak."
+          else
+            echo "::warning::FOZ_KEYSTORE_BASE64 tanımlı değil; AAB imzasız üretilecek (Play'e yüklenemez)."
+          fi
+
+      - name: Derle (AAB + test APK)
+        working-directory: app/android
+        env:
+          FOZ_KEYSTORE_PASSWORD: ${{ secrets.FOZ_KEYSTORE_PASSWORD }}
+          FOZ_KEY_ALIAS: ${{ secrets.FOZ_KEY_ALIAS }}
+          FOZ_KEY_PASSWORD: ${{ secrets.FOZ_KEY_PASSWORD }}
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon bundleRelease assembleDebug
+
+      - name: Paketi doğrula
+        run: |
+          AAB=app/android/app/build/outputs/bundle/release/app-release.aab
+          APK=app/android/app/build/outputs/apk/debug/app-debug.apk
+          ls -la "$AAB" "$APK"
+          BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
+          "$BT/aapt2" dump badging "$APK" | grep -E "^package:|^application-label:|targetSdkVersion|sdkVersion" || true
+          unzip -p "$AAB" base/manifest/AndroidManifest.xml | strings | grep -E "fozanalytics|1\.1\.0" | head -5 || true
+          if [ -n "$FOZ_KEYSTORE_FILE" ]; then
+            FP=$(keytool -printcert -jarfile "$AAB" | grep -m1 "SHA256:" | awk '{print $2}')
+            echo "AAB imza SHA-256: $FP"
+            if [ "$FP" != "C4:5C:CC:28:DA:37:1D:26:CE:60:D6:17:88:1E:0A:B9:C7:10:6B:2B:C3:4A:48:95:89:78:7F:64:B7:12:67:6E" ]; then
+              echo "::error::İmza Play yükleme anahtarıyla (C4:5C…) eşleşmiyor. Secrets değerlerini kontrol edin."; exit 1
+            fi
+            echo "İmza doğru: Play yükleme anahtarı (C4:5C…)."
+          fi
+          mkdir -p out
+          cp "$AAB" "out/FOZ-Defter-1.1.0-code4$([ -n "$FOZ_KEYSTORE_FILE" ] && echo '' || echo '-IMZASIZ').aab"
+          cp "$APK" out/FOZ-Defter-TEST-telefona-kur.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FOZ-Defter-1.1.0
+          path: out/
+          retention-days: 30

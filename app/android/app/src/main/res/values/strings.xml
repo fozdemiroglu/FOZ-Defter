@@ -1,0 +1,6 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="title_activity_main">FOZ Defter</string>
+    <string name="package_name">com.fozanalytics.defter</string>
+    <string name="custom_url_scheme">com.fozanalytics.defter</string>
+</resources>
