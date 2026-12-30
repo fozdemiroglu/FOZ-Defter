@@ -19,7 +19,7 @@ jobs:
           cache: npm
           cache-dependency-path: app/package-lock.json
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: 21
@@ -63,6 +63,9 @@ jobs:
           BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
           "$BT/aapt2" dump badging "$APK" | grep -E "^package:|^application-label:|targetSdkVersion|sdkVersion" || true
           unzip -p "$AAB" base/manifest/AndroidManifest.xml | strings | grep -E "fozanalytics|1\.1\.0" | head -5 || true
+          echo "--- Yerel eklentiler:"; unzip -p "$APK" assets/capacitor.plugins.json || true
+          echo "--- Paketteki web dosyaları:"; unzip -l "$APK" "assets/public/*" | tail -n +4 | head -12
+          "$BT/aapt2" dump permissions "$APK" || true
           if [ -n "$FOZ_KEYSTORE_FILE" ]; then
             FP=$(keytool -printcert -jarfile "$AAB" | grep -m1 "SHA256:" | awk '{print $2}')
             echo "AAB imza SHA-256: $FP"
